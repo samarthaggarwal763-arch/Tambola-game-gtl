@@ -1,0 +1,85 @@
+import React, { useCallback } from 'react';
+import { TicketData } from '../types';
+import Cell from './Cell';
+
+interface TicketProps {
+  ticket: TicketData;
+  onUpdateTicket: (id: string, newGrid: any) => void;
+  index: number;
+}
+
+const Ticket: React.FC<TicketProps> = ({ ticket, onUpdateTicket, index }) => {
+
+  const handleMark = useCallback((rowIdx: number, colIdx: number) => {
+    const newGrid = [...ticket.grid];
+    newGrid[rowIdx] = [...newGrid[rowIdx]];
+    
+    // Logic: Tap to mark. If already marked, do nothing (wait for double tap to unmark).
+    if (!newGrid[rowIdx][colIdx].marked) {
+        newGrid[rowIdx][colIdx] = { ...newGrid[rowIdx][colIdx], marked: true };
+        onUpdateTicket(ticket.id, newGrid);
+    }
+  }, [ticket, onUpdateTicket]);
+
+  const handleUnmark = useCallback((rowIdx: number, colIdx: number) => {
+    const newGrid = [...ticket.grid];
+    newGrid[rowIdx] = [...newGrid[rowIdx]];
+    
+    // Logic: Double tap to unmark.
+    if (newGrid[rowIdx][colIdx].marked) {
+        newGrid[rowIdx][colIdx] = { ...newGrid[rowIdx][colIdx], marked: false };
+        onUpdateTicket(ticket.id, newGrid);
+    }
+  }, [ticket, onUpdateTicket]);
+
+  const getColorClasses = (color: string) => {
+      switch(color) {
+          case 'blue': return 'bg-blue-100 border-blue-300';
+          case 'green': return 'bg-emerald-100 border-emerald-300';
+          case 'purple': return 'bg-purple-100 border-purple-300';
+          case 'pink': return 'bg-pink-100 border-pink-300';
+          case 'orange': default: return 'bg-orange-100 border-orange-300';
+      }
+  };
+
+  const getHeaderColor = (color: string) => {
+    switch(color) {
+        case 'blue': return 'text-blue-800 border-blue-200';
+        case 'green': return 'text-emerald-800 border-emerald-200';
+        case 'purple': return 'text-purple-800 border-purple-200';
+        case 'pink': return 'text-pink-800 border-pink-200';
+        case 'orange': default: return 'text-orange-800 border-orange-200';
+    }
+  };
+
+  return (
+    <div className={`mb-6 rounded-xl border-4 shadow-lg overflow-hidden ${getColorClasses(ticket.color)}`}>
+      {/* Ticket Header/ID */}
+      <div className={`px-4 py-1 text-xs font-bold uppercase tracking-wider text-right border-b border-dashed ${getHeaderColor(ticket.color)} opacity-60`}>
+        Ticket #{index + 1}
+      </div>
+
+      <div className="p-1 sm:p-2">
+        <div className="grid grid-cols-9 gap-x-0 sm:gap-x-1">
+            {/* Render 3 rows */}
+            {ticket.grid.map((row, rIdx) => (
+                <React.Fragment key={rIdx}>
+                    {row.map((cell, cIdx) => (
+                        <div key={`${rIdx}-${cIdx}`} className="col-span-1">
+                             <Cell 
+                                data={cell}
+                                onMark={() => handleMark(rIdx, cIdx)}
+                                onUnmark={() => handleUnmark(rIdx, cIdx)}
+                                colorTheme={ticket.color}
+                             />
+                        </div>
+                    ))}
+                </React.Fragment>
+            ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default Ticket;

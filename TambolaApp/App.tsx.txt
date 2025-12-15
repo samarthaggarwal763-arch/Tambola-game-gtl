@@ -1,0 +1,139 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { TicketData } from './types';
+import { generateTickets } from './utils/generator';
+import Ticket from './components/Ticket';
+import Controls from './components/Controls';
+import { Info, Smartphone } from 'lucide-react';
+
+const App: React.FC = () => {
+  // Initialize state from LocalStorage to prevent data loss on refresh
+  const [ticketCount, setTicketCount] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem('tambola_count');
+      return saved ? parseInt(saved, 10) : 1;
+    } catch { 
+      return 1; 
+    }
+  });
+
+  const [tickets, setTickets] = useState<TicketData[]>(() => {
+    try {
+      const saved = localStorage.getItem('tambola_tickets');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const wakeLockRef = useRef<any>(null);
+
+  // Persistence Effect: Save anytime state changes
+  useEffect(() => {
+    localStorage.setItem('tambola_tickets', JSON.stringify(tickets));
+    localStorage.setItem('tambola_count', ticketCount.toString());
+  }, [tickets, ticketCount]);
+
+  // Wake Lock Effect: Keep screen on during gameplay
+  useEffect(() => {
+    const requestWakeLock = async () => {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLockRef.current = await (navigator as any).wakeLock.request('screen');
+        }
+      } catch (err) {
+        // Wake lock might fail due to battery settings, just ignore
+        console.log('Wake Lock skipped');
+      }
+    };
+
+    // Request on load
+    requestWakeLock();
+
+    // Re-request if app comes back to foreground (tab switch/minimize)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        requestWakeLock();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (wakeLockRef.current) wakeLockRef.current.release();
+    };
+  }, []);
+
+  // Initial Generation only if no saved tickets exist
+  useEffect(() => {
+    if (tickets.length === 0) {
+      handleGenerate();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleGenerate = () => {
+    // Confirm before wiping if game is in progress (some marks exist)
+    const hasMarks = tickets.some(t => t.grid.some(row => row.some(cell => cell.marked)));
+    
+    if (hasMarks && tickets.length > 0) {
+      const confirmNew = window.confirm("Start new game? This will clear current tickets.");
+      if (!confirmNew) return;
+    }
+
+    const newTickets = generateTickets(ticketCount);
+    setTickets(newTickets);
+    // Scroll to top on new generation
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleUpdateTicket = (id: string, newGrid: any) => {
+    setTickets(prev => prev.map(t => 
+        t.id === id ? { ...t, grid: newGrid } : t
+    ));
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 pb-20">
+      {/* Header */}
+      <header className="bg-white border-b border-slate-200 pt-6 pb-12 sm:pt-8 sm:pb-16 px-6 text-center relative overflow-hidden">
+        <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-orange-400 via-pink-500 to-indigo-500"></div>
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight mb-2">Tambola</h1>
+        <p className="text-slate-500 font-medium text-sm sm:text-base">Ticket Marker</p>
+      </header>
+
+      {/* Main Content Area - Shifted up to overlap header */}
+      <main className="max-w-3xl mx-auto -mt-8 sm:-mt-10 relative">
+        <Controls 
+            count={ticketCount} 
+            setCount={setTicketCount} 
+            onGenerate={handleGenerate} 
+        />
+
+        <div className="px-4 space-y-6 sm:space-y-8">
+            {tickets.map((ticket, idx) => (
+                <Ticket 
+                    key={ticket.id} 
+                    index={idx}
+                    ticket={ticket} 
+                    onUpdateTicket={handleUpdateTicket} 
+                />
+            ))}
+        </div>
+      </main>
+      
+      {/* Footer */}
+      <footer className="mt-20 py-8 text-center text-slate-400 text-sm space-y-2">
+        <p className="flex items-center justify-center gap-2">
+            <Info size={16} />
+            <span>Generated numbers are random and unique per ticket.</span>
+        </p>
+        <p className="flex items-center justify-center gap-2 text-xs text-slate-300">
+            <Smartphone size={14} />
+            <span>Screen stays awake during game • v1.1</span>
+        </p>
+      </footer>
+    </div>
+  );
+};
+
+export default App;

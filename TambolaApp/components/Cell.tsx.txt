@@ -1,0 +1,69 @@
+import React from 'react';
+import { CellData } from '../types';
+
+interface CellProps {
+  data: CellData;
+  onMark: () => void;
+  onUnmark: () => void;
+  colorTheme: string;
+}
+
+const Cell: React.FC<CellProps> = ({ data, onMark, onUnmark, colorTheme }) => {
+  // Using React's onClick and onDoubleClick
+  // Note: On mobile, double tap can be tricky with 300ms delay.
+  // We will implement a robust handler.
+  
+  const handleClick = (e: React.MouseEvent) => {
+    // If it's a double click, the browser will fire onClick twice then onDoubleClick.
+    // However, our logic is: Tap -> Mark (idempotent), DblTap -> Unmark.
+    // If we mark on first click, it's fine.
+    // If we double click, the second event handler (dblclick) will override state to unmarked.
+    onMark();
+  };
+
+  const handleDoubleClick = (e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent bubbling if necessary
+    onUnmark();
+  };
+
+  if (data.value === null) {
+    return <div className="h-full w-full bg-transparent"></div>;
+  }
+
+  // Theme styles based on ticket color
+  const getMarkStyle = () => {
+    switch (colorTheme) {
+        case 'blue': return 'bg-blue-600 border-blue-800 text-white';
+        case 'green': return 'bg-emerald-600 border-emerald-800 text-white';
+        case 'purple': return 'bg-purple-600 border-purple-800 text-white';
+        case 'pink': return 'bg-pink-600 border-pink-800 text-white';
+        case 'orange': 
+        default: return 'bg-orange-600 border-orange-800 text-white';
+    }
+  };
+
+  // Adjusted text size: text-base (16px) for mobile, text-2xl for larger screens
+  // This prevents number clipping on narrow phones in portrait mode.
+  const baseStyle = "relative flex items-center justify-center h-full w-full text-base sm:text-2xl font-bold select-none transition-all duration-200 cursor-pointer rounded-md border shadow-sm";
+  
+  const activeStyle = data.marked 
+    ? `${getMarkStyle()} shadow-inner scale-95` 
+    : "bg-white text-slate-800 border-slate-200 hover:bg-slate-50";
+
+  return (
+    <div className="p-0.5 sm:p-1 h-12 sm:h-16 w-full">
+      <div 
+        className={`${baseStyle} ${activeStyle}`}
+        onClick={handleClick}
+        onDoubleClick={handleDoubleClick}
+      >
+        {data.value}
+        {data.marked && (
+           <div className="absolute inset-0 rounded-md ring-2 ring-white/30 pointer-events-none"></div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default React.memo(Cell);
